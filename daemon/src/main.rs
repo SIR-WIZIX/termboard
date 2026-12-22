@@ -1,6 +1,6 @@
 use chrono;
 use common;
-use std::sync::{Arc, Mutex, mpsc::Sender};
+use std::sync::{Mutex, mpsc::Sender};
 
 mod collector;
 mod scheduler;

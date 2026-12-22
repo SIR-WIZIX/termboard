@@ -11,3 +11,4 @@ rocket = "0.5.1"
 common = { path = "../common"}
 chrono = "0.4.45"
 sysinfo = "0.39.6"
+tokio = "1.54.1"

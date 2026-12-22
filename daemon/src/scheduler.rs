@@ -3,7 +3,11 @@ use std::{
     collections::HashMap,
     sync::{
         Arc, Mutex,
-        mpsc::{Receiver, Sender},
+        mpsc::{
+            Receiver,
+            RecvTimeoutError::{Disconnected, Timeout},
+            Sender,
+        },
     },
     thread::JoinHandle,
 };
@@ -40,7 +44,7 @@ pub enum SchedulerConfigurationError {
 
 impl std::fmt::Display for SchedulerConfigurationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", self.to_string())
+        write!(f, "{self:?}")
     }
 }
 impl std::error::Error for SchedulerConfigurationError {}
@@ -251,13 +255,28 @@ impl Scheduler {
                     *worker_host_snapshot_slot.lock().unwrap() =
                         Some(Arc::new(self.get_collector().host_snapshot()));
                 }
-                Err(_) => {
+                Err(Timeout) => {
                     timeout = self.tick();
                     next_due = std::time::Instant::now() + timeout;
                 }
+                Err(Disconnected) => {
+                    self.force_refresh_host();
+                    self.force_refresh_users();
+                    self.force_refresh_processes();
+
+                    *worker_system_snapshot_slot.lock().unwrap() =
+                        Some(Arc::new(self.get_collector().full_snapshot()));
+                    *worker_host_snapshot_slot.lock().unwrap() =
+                        Some(Arc::new(self.get_collector().host_snapshot()));
+                    break;
+                } /*
+                  Err(error) => {
+                      panic!("Unhandeled error exception - \"{}\"", error);
+                  }
+                  */
             }
             timeout = next_due - std::time::Instant::now();
-            println!("{:?} - timeout at {:?}", timeout, std::time::Instant::now())
+            //println!("{:?} - timeout at {:?}", timeout, std::time::Instant::now())
         }
     }
 
